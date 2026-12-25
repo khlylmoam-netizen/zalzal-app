@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>شبكة الزلزال — كروت الزلزال</title>
+  <meta name="theme-color" content="#3b0764" />
+  <style>
+    :root {
+      --bg-1: #16062b;
+      --bg-2: #2d0b54;
+      --card: rgba(255, 255, 255, 0.08);
+      --card-border: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #f59e0b;
+      --accent-2: #a855f7;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at top, var(--bg-2), var(--bg-1) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    /* شاشة البداية مع ضمان الإخفاء التلقائي */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(160deg, #4c1d95 0%, #1e0836 55%, #0b0414 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splashScreen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #a855f7, #f59e0b);
+      display: grid;
+      place-items: center;
+      font-size: 42px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+      margin-bottom: 16px;
+    }
+    .splash-title { font-size: 24px; font-weight: 800; margin: 0 0 6px; }
+    .splash-sub { color: #e9d5ff; font-size: 14px; margin: 0; }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      backdrop-filter: blur(10px);
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #a855f7, #f59e0b);
+      display: grid; place-items: center; font-size: 22px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .status-pill {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      white-space: nowrap;
+    }
+    .status-ok { color: #86efac; border-color: rgba(34,197,94,0.4); }
+    .status-warn { color: #fde047; border-color: rgba(234,179,8,0.4); }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #7e22ce, #d97706);
+      border-color: transparent;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .plan {
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .plan:hover { transform: translateY(-1px); }
+    .plan.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
+    .plan-price { font-size: 18px; font-weight: 800; color: #fde68a; }
+    .plan-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .plan-stock { font-size: 11px; margin-top: 6px; color: #86efac; }
+    .plan-stock.empty { color: #fca5a5; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; margin-bottom: 6px; color: #e2e8f0; }
+    .field input, .field select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(10, 12, 24, 0.7);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .order-item {
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .order-top { display: flex; justify-content: space-between; font-weight: 700; }
+    .code-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.35);
+      font-family: monospace;
+      color: #fde047;
+      user-select: all;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: #111827;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 10000;
+      transition: transform 0.25s ease;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة البداية -->
+  <div id="splashScreen">
+    <div class="splash-logo">⚡</div>
+    <h1 class="splash-title">شبكة الزلزال</h1>
+    <p class="splash-sub">AZALZAL • تجربة أسرع وأجمل</p>
+  </div>
+
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <h1>شبكة الزلزال</h1>
+          <p>شراء وتفعيل كروت الإنترنت</p>
+        </div>
+      </div>
+      <div id="connStatus" class="status-pill status-warn">جاري الفحص...</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="buyTab">شراء كرت</button>
+      <button class="tab-btn" data-tab="ordersTab">طلباتي</button>
+      <button class="tab-btn" data-tab="payTab">حسابات الدفع</button>
+    </div>
+
+    <!-- قسم الشراء -->
+    <section id="buyTab" class="section active">
+      <div class="card">
+        <h2>1. اختر الفئة</h2>
+        <div id="plansGrid" class="plans-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. بيانات الطلب</h2>
+        <div class="field">
+          <label for="customerName">الاسم الكامل</label>
+          <input id="customerName" type="text" placeholder="مثال: خليل اليافعي" />
+        </div>
+        <div class="field">
+          <label for="customerPhone">رقم الواتساب / الجوال</label>
+          <input id="customerPhone" type="tel" placeholder="مثال: 77XXXXXXXX" />
+        </div>
+        <div class="field">
+          <label for="paymentBank">وسيلة الدفع</label>
+          <select id="paymentBank">
+            <option value="الكريمي">بنك الكريمي</option>
+            <option value="القطايبي">صرافة القطايبي</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="transferRef">رقم الحوالة / آخر 4 أرقام (اختياري)</label>
+          <input id="transferRef" type="text" placeholder="مثال: 9842" />
+        </div>
+        <button id="submitOrderBtn" class="btn-primary">تأكيد الطلب وإرسال عبر واتساب</button>
+      </div>
+    </section>
+
+    <!-- قسم طلباتي -->
+    <section id="ordersTab" class="section">
+      <div class="card">
+        <h2>سجل طلباتك</h2>
+        <div id="ordersList"></div>
+      </div>
+    </section>
+
+    <!-- قسم حسابات الدفع -->
+    <section id="payTab" class="section">
+      <div class="card">
+        <h2>حسابات التحويل المعتمدة</h2>
+        <div class="order-item">
+          <div class="order-top"><span>بنك الكريمي</span><span>معتمد</span></div>
+          <div class="plan-meta">أرفق رقم الحوالة في خانة البيانات لتسريع التفعيل.</div>
+        </div>
+        <div class="order-item">
+          <div class="order-top"><span>صرافة القطايبي</span><span>معتمد</span></div>
+          <div class="plan-meta">بعد التحويل اضغط تأكيد الطلب وسيتم إشعار الإدارة.</div>
+        </div>
+        <button id="installBtn" class="btn-secondary">تثبيت التطبيق على الشاشة الرئيسية</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const FIREBASE_DB_URL = "https://azalzal-31cf1-default-rtdb.firebaseio.com";
+    const WHATSAPP_ADMIN = "967770000000"; // عدّل إلى رقم واتساب الإدارة بالصيغة الدولية
+
+    const DEFAULT_PLANS = [
+      { id: "1000", price: 1000, label: "كرت 1000", desc: "صلاحية يوم واحد", stock: 25 },
+      { id: "2000", price: 2000, label: "كرت 2000", desc: "صلاحية 3 أيام", stock: 20 },
+      { id: "5000", price: 5000, label: "كرت 5000", desc: "صلاحية أسبوع", stock: 15 },
+      { id: "15000", price: 15000, label: "كرت 15000", desc: "صلاحية شهر", stock: 10 }
+    ];
+
+    let state = {
+      plans: [...DEFAULT_PLANS],
+      selectedPlanId: "1000",
+      orders: [],
+      deferredPrompt: null
+    };
+
+    function hideSplash() {
+      const splash = document.getElementById("splashScreen");
+      if (splash && !splash.classList.contains("hide")) {
+        splash.classList.add("hide");
+      }
+    }
+
+    // مؤقت أمان إلزامي حتى لا تبقى شاشة البداية معلّقة أبداً
+    setTimeout(hideSplash, 1600);
+    window.addEventListener("load", () => setTimeout(hideSplash, 600));
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function setStatus(text, ok = false) {
+      const el = document.getElementById("connStatus");
+      el.textContent = text;
+      el.className = "status-pill " + (ok ? "status-
